@@ -1,0 +1,78 @@
+-- ✅ FOL PROOF: DEDUCING `√2` COMPLETENESS FROM THE SCHEMA
+--
+-- 👶 ELI5 EXPLANATION:
+-- We take the infinite factory `ax_dedekind_fol` and plug in the formula
+--   ph(x) := sqrt2_cut(x)  (i.e. x*x < 2).
+--
+-- The factory stamps out:
+--   (E. x0 (app x (sqrt2_cut x) x0) /\ E. x1 (ub_fol ...)) -> E. x2 (lub_fol ...)
+--
+-- But that statement uses our helper wrapper `app x (sqrt2_cut x) a`.
+-- So we:
+--   1. Prove `app x (sqrt2_cut x) a <-> sqrt2_cut a`.
+--   2. Lift this equivalence through `ub_fol` and `lub_fol`.
+--   3. Conclude `sqrt2_completeness_fol` which matches `dedekind_fol.mm0` exactly!
+
+import "dedekind_common.mm1";
+import "dedekind_fol_prelude.mm0";
+
+-- ============================================================
+-- 1. Equivalence: `app x (sqrt2_cut x) a <-> sqrt2_cut a`
+-- ============================================================
+
+-- ⚖️ Congruence: if x = a, then x² < 2 implies a² < 2.
+theorem eq_sqrt2_cut (x a: num): $ x = a -> sqrt2_cut x -> sqrt2_cut a $ =
+  '(syl (mpd id ax_eq_mul) (ax_mp (com12 ax_eq_lt) ax_eq_refl));
+
+-- ➡️ Forward: `(∃ x, x = a /\ x² < 2) -> a² < 2`.
+theorem app_sqrt2_mp {x: num} (a: num): $ app x (sqrt2_cut x) a -> sqrt2_cut a $ =
+  '(con4i (syl ax_5 (syl (al_im (con3i (mpd anr (syl anl eq_sqrt2_cut)))) dni)));
+
+-- ⚖️ Reverse congruence: if x = a, then a² < 2 implies x² < 2.
+theorem eq_sqrt2_cut_rev (x a: num): $ x = a -> sqrt2_cut a -> sqrt2_cut x $ =
+  '(syl ax_eq_sym eq_sqrt2_cut);
+
+-- 🧩 Core contradiction step:
+-- "If a² < 2, but for all x it's NOT the case that (x = a /\ x² < 2), then x ≠ a for all x."
+theorem app_sqrt2_mpr_step (x a: num):
+  $ sqrt2_cut a -> ~(x = a /\ sqrt2_cut x) -> ~x = a $ =
+  '(syl (syl (com12 eq_sqrt2_cut_rev) (com12 imim2))
+        (syl (imim2i pm2_01) (imim1i (syl dne con2))));
+
+-- ⬅️ Backward: `a² < 2 -> ∃ x (x = a /\ x² < 2)`.
+-- Contradicts `ax_6` (∃ x, x = a) if the set were empty!
+theorem app_sqrt2_mpr {x: num} (a: num): $ sqrt2_cut a -> app x (sqrt2_cut x) a $ =
+  '(syl (syl ax_5 (syl (al_im app_sqrt2_mpr_step) ax_4))
+        (ax_mp (com12 con3) ax_6));
+
+-- ============================================================
+-- 2. Lift the equivalence through `ub_fol` and `lub_fol`
+-- ============================================================
+
+-- 🚧 Upper bound forward & backward rewriting:
+theorem ub_mp {x x2: num} (x1: num):
+  $ ub_fol x (sqrt2_cut x) x1 -> A. x2 (sqrt2_cut x2 -> x2 <= x1) $ =
+  '(al_im (imim1i app_sqrt2_mpr));
+
+theorem ub_mpr {x x2: num} (x1: num):
+  $ A. x2 (sqrt2_cut x2 -> x2 <= x1) -> ub_fol x (sqrt2_cut x) x1 $ =
+  '(al_im (imim1i app_sqrt2_mp));
+
+-- 🏆 Least upper bound rewriting:
+theorem lub_mp {x x0 x1 x2: num}:
+  $ lub_fol x (sqrt2_cut x) x2 ->
+    (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+     A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $ =
+  '(an_im ub_mp (al_im (imim1i ub_mpr)));
+
+-- ============================================================
+-- 3. The Grand Finale: Instantiate `ax_dedekind_fol`!
+-- ============================================================
+
+-- 🏁 Proves the exact theorem declared in `dedekind_fol.mm0`:
+pub theorem sqrt2_completeness_fol {x0 x1 x2 .x: num}:
+  $ (E. x0 (sqrt2_cut x0) /\ E. x1 (A. x2 (sqrt2_cut x2 -> x2 <= x1))) ->
+      E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+             A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $ =
+  '(syl (an_im (ex_im app_sqrt2_mpr) (ex_im ub_mpr))
+        (syl ax_dedekind_fol (ex_im (! lub_mp x x0 x1 x2))));

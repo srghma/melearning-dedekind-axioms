@@ -1,0 +1,16 @@
+name = "dedekind-foundation"
+defaultTargets = ["DedekindExample"]
+packagesDir = "/home/srghma/projects/lean-projects-that-can-have-linear-logics/Foundation/.lake/packages"
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+weak.linter.mathlibStandardSet = true
+weak.linter.style.header = false
+
+[[require]]
+name = "Foundation"
+path = "/home/srghma/projects/lean-projects-that-can-have-linear-logics/Foundation"
+
+[[lean_lib]]
+name = "DedekindExample"

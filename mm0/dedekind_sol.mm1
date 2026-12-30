@@ -1,0 +1,106 @@
+-- 👑 SOL PROOF: DEDUCING `√2` COMPLETENESS FROM THE SINGLE SOL AXIOM
+--
+-- 👶 ELI5 EXPLANATION:
+-- Notice the dramatic difference from `dedekind_fol.mm1`:
+-- In FOL, we instantiated a *schema parameter* `ph := sqrt2_cut x`.
+--
+-- In SOL, `ax_dedekind_sol` is ONE single closed sentence:
+--   `∀² S, (nonempty(S) /\ bounded(S)) -> has_lub(S)`.
+--
+-- To apply it to `sqrt2_cut`:
+--   1. We invoke Comprehension (`ax_comp`): "there EXISTS a set S = {x | x² < 2}."
+--   2. Under that S, `ax_dedekind_sol` gives us the supremum!
+--   3. We eliminate the existential quantifier `E.2 S` using `ex2_const`.
+--
+-- That's why in Henkin semantics (like our Lean model with only singletons on ℚ),
+-- SOL completeness can hold while `√2` fails — because `ax_comp` refuses to
+-- build the set `{x | x² < 2}`!
+
+import "dedekind_common.mm1";
+import "dedekind_sol_prelude.mm0";
+
+-- ============================================================
+-- 1. Second-Order Quantifier Helpers
+-- ============================================================
+
+-- 👑 al2_im: "If p -> q, then ∀² S p -> ∀² S q."
+theorem al2_im {S: set} (p q: wff S) (h: $ p -> q $): $ A.2 S p -> A.2 S q $ =
+  '(ax_mp (ax_42) (ax_gen2 h));
+
+-- 👑 al2_imd: Distribution of `∀²` over two premises.
+theorem al2_imd {S: set} (p q r: wff S) (h: $ p -> q -> r $):
+  $ A.2 S p -> A.2 S q -> A.2 S r $ =
+  '(syl (al2_im h) (ax_42));
+
+-- 🔍 ex2_imp: "If from `p(S)` we can prove `q` (which doesn't depend on S),
+--             then `∃² S p(S) -> q`."
+theorem ex2_imp {S: set} (p: wff S) (q: wff) (h: $ p -> q $): $ E.2 S p -> q $ =
+  '(syl (con3i (syl ax_52 (al2_im (con3i h)))) dne);
+
+-- 🔍 ex2_imd: Modus ponens under a second-order quantifier:
+-- "(∀² S p) -> (∃² S q) -> (∃² S r)."
+theorem ex2_imd {S: set} (p q r: wff S) (h: $ p -> q -> r $):
+  $ A.2 S p -> E.2 S q -> E.2 S r $ =
+  '(syl (al2_imd (syl h con3)) con3);
+
+-- 📦 ex2_const: If `p` doesn't mention `S`, then `(∃² S p) -> p`.
+theorem ex2_const {S: set} (p: wff): $ E.2 S p -> p $ = '(ex2_imp id);
+
+-- ============================================================
+-- 2. Transfer properties between `sqrt2_cut` and `S`
+-- ============================================================
+-- Given `∀ x, x ∈ S <-> x² < 2`, lift the equivalence through:
+--   nonempty, bounded, and lub.
+
+-- 🧺 If `S` matches `sqrt2_cut`, then `sqrt2_cut` nonempty implies `S` nonempty:
+theorem nonempty_lift {x0: num} (S: set):
+  $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> E. x0 (sqrt2_cut x0) -> E. x0 (x0 es. S) $ =
+  '(ex_imd anr);
+
+-- 🚧 Upper bounds for `sqrt2_cut` are upper bounds for `S`:
+theorem ub_mpr_sol {x2: num} (S: set) (x1: num):
+  $ A. x2 (x2 es. S <-> sqrt2_cut x2) -> A. x2 (sqrt2_cut x2 -> x2 <= x1) -> ub_sol S x1 $ =
+  '(al_imd (syl anl (com12 imim2)));
+
+-- 🚧 Upper bounds for `S` are upper bounds for `sqrt2_cut`:
+theorem ub_mp_sol {x0: num} (S: set) (x2: num):
+  $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> ub_sol S x2 -> A. x0 (sqrt2_cut x0 -> x0 <= x2) $ =
+  '(al_imd (syl anr (com12 imim2)));
+
+-- 🚧 Boundedness transfers from `sqrt2_cut` to `S`:
+theorem bounded_lift {x1 x2: num} (S: set):
+  $ A. x2 (x2 es. S <-> sqrt2_cut x2) ->
+    E. x1 (A. x2 (sqrt2_cut x2 -> x2 <= x1)) -> E. x1 (ub_sol S x1) $ =
+  '(syl ax_5 (ex_imd ub_mpr_sol));
+
+-- 🏆 Least upper bounds for `S` are least upper bounds for `sqrt2_cut`:
+theorem lub_mp_sol {x0 x1 x2: num} (S: set):
+  $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> lub_sol S x2 ->
+    (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+     A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $ =
+  '(an_imd ub_mp_sol (syl ax_5 (al_imd (syl ub_mpr_sol (com12 imim2)))));
+
+theorem lub_lift {x0 x1 x2: num} (S: set):
+  $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> E. x2 (lub_sol S x2) ->
+    E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+           A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $ =
+  '(syl ax_5 (ex_imd lub_mp_sol));
+
+-- ============================================================
+-- 3. Combine: Dedekind Completeness + Comprehension!
+-- ============================================================
+
+theorem sqrt2_from_set_body {S: set} {x0 x1 x2: num}:
+  $ A. x0 (x0 es. S <-> sqrt2_cut x0) ->
+    ((E. x0 (x0 es. S) /\ E. x1 (ub_sol S x1)) -> E. x2 (lub_sol S x2)) ->
+    ((E. x0 (sqrt2_cut x0) /\ E. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1))) ->
+     E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+            A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1))) $ =
+  '(imim12d (an_imd nonempty_lift bounded_lift) lub_lift);
+
+-- 🏁 Proves the exact theorem declared in `dedekind_sol.mm0`:
+pub theorem sqrt2_completeness_sol {x0 x1 x2: num} {.S: set}:
+  $ (E. x0 (sqrt2_cut x0) /\ E. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1))) ->
+      E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+             A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $ =
+  '(ax_mp ex2_const (ax_mp (ax_mp (ex2_imd (com12 sqrt2_from_set_body)) ax_dedekind_sol) (! ax_comp S x0)));

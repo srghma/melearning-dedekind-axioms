@@ -1,0 +1,61 @@
+-- 👑 DEDEKIND COMPLETENESS IN SECOND-ORDER LOGIC (SOL Specification)
+--
+-- 👶 ELI5 EXPLANATION:
+-- In Second-Order Logic (SOL), we add one brand-new sort: `sort set;`!
+-- Now quantifiers get a SUPERPOWER: `A.2 S` means "for ALL subsets S ⊆ num"!
+--
+-- Unlike FOL, which needed an infinite factory of axioms:
+--   SOL expresses Dedekind Completeness as ONE SINGLE SENTENCE (`ax_dedekind_sol`)!
+--   No schema generator, no free formula parameter `(ph: wff x)`.
+--
+-- But to apply this abstract `∀² S` to a concrete set like `{x | x² < 2}`,
+-- SOL needs the COMPREHENSION AXIOM (`ax_comp`):
+--   "For any formula ph(x), there exists a set S containing exactly those x."
+-- In Henkin semantics (like our Lean model with only singleton sets on ℚ),
+-- `ax_comp` is what fails!
+
+import "dedekind_common.mm0";
+
+-- 🧺 Sort of subsets of numbers: `S ⊆ num`.
+--| @vars S
+pure sort set;
+
+-- 📍 Membership: `x es. S` means "number x belongs to set S."
+term el (x: num) (S: set): wff; infixl el: $es.$ prec 50;
+
+-- 👑 Second-order universal quantifier: `A.2 S ph` means "for ALL subsets S, ph holds."
+term al2 {S: set} (ph: wff S): wff; prefix al2: $A.2$ prec 41;
+
+-- 🔍 Second-order existential quantifier: `E.2 S ph` means "there EXISTS a subset S."
+def ex2 {S: set} (ph: wff S): wff = $ ~(A.2 S ~ph) $;
+prefix ex2: $E.2$ prec 41;
+
+-- 🚧 Upper Bound `UB(S, x1)`: "`x1` is a ceiling for every number in set `S`."
+def ub_sol {.x2: num} (S: set) (x1: num): wff =
+  $ A. x2 (x2 es. S -> x2 <= x1) $;
+
+-- 🏆 Least Upper Bound `LUB(S, x1)`: "`x1` is the LOWEST ceiling for set `S`."
+def lub_sol {.x2: num} (S: set) (x1: num): wff =
+  $ ub_sol S x1 /\ A. x2 (ub_sol S x2 -> x1 <= x2) $;
+
+-- 👑 DEDEKIND COMPLETENESS AS ONE SINGLE CLOSED AXIOM (SOL):
+-- Notice: NO formula parameter `(ph: wff x)`!
+-- Read straight off the blackboard:
+--   `∀² S, ( (∃ x₀, x₀ ∈ S) ∧ (∃ x₁, UB(S, x₁)) ) → ∃ x₂, LUB(S, x₂)`.
+axiom ax_dedekind_sol {S: set} {x0 x1 x2: num}:
+  $ A.2 S ((E. x0 (x0 es. S) /\ E. x1 (ub_sol S x1)) -> E. x2 (lub_sol S x2)) $;
+
+-- 🎯 Second-order generalization: if `p` holds for an arbitrary set `S`, then `∀² S, p`.
+axiom ax_gen2 {S: set} (p: wff S): $ p $ > $ A.2 S p $;
+
+-- 📦 Second-order distribution: `∀² S (p -> q) -> (∀² S p -> ∀² S q)`.
+axiom ax_42 {S: set} (p q: wff S): $ A.2 S (p -> q) -> A.2 S p -> A.2 S q $;
+
+-- 👻 Vacuous second-order quantification: if `p` doesn't mention `S`, then `p -> ∀² S p`.
+axiom ax_52 {S: set} (p: wff): $ p -> A.2 S p $;
+
+-- 🧩 Comprehension Axiom Schema:
+-- "For ANY property ph(x), there EXISTS a set S whose members are exactly the x
+--  satisfying ph(x)."
+-- This bridge connects definable cuts (like `x*x < 2`) into genuine `set` objects!
+axiom ax_comp {S: set} {x: num} (ph: wff x): $ E.2 S A. x (x es. S <-> ph) $;

@@ -1,0 +1,205 @@
+-- 🧱 SHARED LOGIC TOOLBOX (Aufbau Proof Library)
+--
+-- This file builds all everyday reasoning tools out of the raw primitive axioms
+-- declared in `dedekind_common.mm0`:
+--   ax_1:  a -> b -> a
+--   ax_2:  (a -> b -> c) -> (a -> b) -> a -> c
+--   ax_3:  (~a -> ~b) -> b -> a
+--   ax_mp: a -> b > a > b
+--
+-- Automatically loaded by `abc` whenever `dedekind_common.mm0` is imported.
+
+-- ============================================================
+-- 1. Propositional Reasoning Helpers
+-- ============================================================
+
+-- 🎁 a1i: Introduce a premise: from `b`, derive `a -> b`.
+lemma a1i (a b: wff): $ b $ > $ a -> b $
+----
+l1: $ a -> b $ by ax_mp [ax_1 [], #1]
+
+-- 🎁 a2i: Distribute implication: from `a -> b -> c`, derive `(a -> b) -> a -> c`.
+lemma a2i (a b c: wff): $ a -> b -> c $ > $ (a -> b) -> a -> c $
+----
+l1: $ (a -> b) -> a -> c $ by ax_mp [ax_2 [], #1]
+
+-- 🔗 mpd: Modus ponens under a context:
+-- If under `a` we know `b`, and under `a` we know `b -> c`, then under `a` we know `c`.
+lemma mpd (a b c: wff): $ a -> b $ > $ a -> b -> c $ > $ a -> c $
+----
+l1: $ a -> c $ by ax_mp [a2i [#2], #1]
+
+-- 🚂 syl (Syllogism / Chain rule): "If a -> b and b -> c, then a -> c."
+lemma syl (a b c: wff): $ a -> b $ > $ b -> c $ > $ a -> c $
+----
+l1: $ a -> c $ by mpd [#1, a1i [#2]]
+
+-- 🪞 id: Identity: `a -> a` (every statement implies itself).
+lemma id (a: wff): $ a -> a $
+----
+l1: $ a -> (a -> a) -> a $ by ax_1 []
+l2: $ (a -> a -> a) -> a -> a $ by a2i [l1]
+l3: $ a -> a -> a $ by ax_1 []
+l4: $ a -> a $ by ax_mp [l2, l3]
+
+-- or can just
+-- l1: $ a -> a $ by ax_mp [a2i [ax_1 (a := $ a $, b := $ a -> a $) []], ax_1 []]
+-- or
+-- l1: $ a -> a $ by ax_mp [a2i [ax_1 (b := $ a -> a $) []], ax_1 []]
+-- but cannot
+-- l1: $ a -> a $ by ax_mp [a2i [ax_1 []], ax_1 (a := $ a $, b := $ a $) []]
+-- bc first ax_1 is checked first
+
+-- 🔀 com12: Commute premises: "If p -> q -> r, then q -> p -> r."
+lemma com12 (p q r: wff): $ p -> q -> r $ > $ q -> p -> r $
+----
+l1: $ q -> p -> q $ by ax_1 []
+l2: $ (p -> q) -> p -> r $ by a2i [#1]
+l3: $ q -> p -> r $ by syl [l1, l2]
+
+-- 💥 neg_elim: Principle of explosion: "From ~a, a implies anything: `~a -> a -> b`."
+lemma neg_elim (a b: wff): $ ~a -> a -> b $
+----
+l1: $ ~a -> ~b -> ~a $ by ax_1 []
+l2: $ (~b -> ~a) -> a -> b $ by ax_3 []
+l3: $ ~a -> a -> b $ by syl [l1, l2]
+
+-- 🎭 Double negation elimination: `~~a -> a`.
+lemma dne (a: wff): $ ~~a -> a $
+----
+l1: $ ~~a -> ~a -> ~~~a $ by neg_elim []
+l2: $ (~a -> ~~~a) -> ~~a -> a $ by ax_3 []
+l3: $ ~~a -> (~a -> ~~~a) -> a $ by com12 [l2]
+l4: $ ~~a -> a $ by mpd [l1, l3]
+
+-- 🎭 Double negation introduction: `a -> ~~a`.
+lemma dni (a: wff): $ a -> ~~a $
+----
+l1: $ a -> ~~a $ by ax_mp [ax_3 [], dne []]
+
+-- 🔄 con3i: Contraposition inference: from `a -> b`, conclude `~b -> ~a`.
+lemma con3i (a b: wff): $ a -> b $ > $ ~b -> ~a $
+----
+l1: $ ~b -> ~a $ by ax_mp [ax_3 [], syl [dne [], syl [#1, dni []]]]
+
+-- 🔄 con4i: Reverse contraposition: from `~a -> ~b`, conclude `b -> a`.
+lemma con4i (a b: wff): $ ~a -> ~b $ > $ b -> a $
+----
+l1: $ b -> a $ by ax_mp [ax_3 [], #1]
+
+-- ➡️ imim1i: "If a -> b, then (b -> c) -> (a -> c)."
+lemma imim1i (a b c: wff): $ a -> b $ > $ (b -> c) -> a -> c $
+----
+l1: $ (b -> c) -> a -> c $ by com12 [syl [#1, com12 [id []]]]
+
+-- ➡️ imim2i: "If b -> c, then (a -> b) -> (a -> c)."
+lemma imim2i (a b c: wff): $ b -> c $ > $ (a -> b) -> a -> c $
+----
+l1: $ (a -> b) -> a -> c $ by a2i [a1i [#1]]
+
+-- ➡️ imim2: Implication congruence theorem: `(b -> c) -> (a -> b) -> a -> c`.
+lemma imim2 (a b c: wff): $ (b -> c) -> (a -> b) -> a -> c $
+----
+l1: $ (b -> c) -> a -> b -> c $ by ax_1 []
+l2: $ (a -> b -> c) -> (a -> b) -> a -> c $ by ax_2 []
+l3: $ (b -> c) -> (a -> b) -> a -> c $ by syl [l1, l2]
+
+-- 🚂 syld: Syllogism under a hypothesis `p`:
+-- "If p -> a -> b and p -> b -> c, then p -> a -> c."
+lemma syld (p a b c: wff): $ p -> a -> b $ > $ p -> b -> c $ > $ p -> a -> c $
+----
+l1: $ p -> a -> c $ by mpd [#1, syl [#2, imim2 []]]
+
+-- 🔄 imim12d: Replace both sides of an implication under hypothesis `p`:
+-- "If p -> (a -> b) and p -> (c -> d), then p -> (b -> c) -> (a -> d)."
+lemma imim12d (p a b c d: wff): $ p -> a -> b $ > $ p -> c -> d $ > $ p -> (b -> c) -> a -> d $
+----
+l1: $ p -> (b -> c) -> a -> d $ by syld [syl [#1, com12 [imim2 []]], syl [#2, imim2 []]]
+
+-- 🔄 Contraposition theorems (as implications inside the object language):
+lemma con3 (a b: wff): $ (a -> b) -> ~b -> ~a $
+----
+l1: $ (a -> b) -> ~b -> ~a $ by syl [syl [imim1i [dne []], imim2i [dni []]], ax_3 []]
+
+lemma con2 (a b: wff): $ (a -> ~b) -> b -> ~a $
+----
+l1: $ (a -> ~b) -> b -> ~a $ by syl [con3 [], imim1i [dni []]]
+
+-- ⚡ Peirce-style lemmas:
+lemma pm2_18 (a: wff): $ (~a -> a) -> a $
+----
+l1: $ (~a -> a) -> ~a -> a $ by id []
+l2: $ ~a -> a -> ~(~a -> a) $ by neg_elim []
+l3: $ (~a -> a) -> ~a -> ~(~a -> a) $ by a2i [l2]
+l4: $ (~a -> ~(~a -> a)) -> (~a -> a) -> a $ by ax_3 []
+l5: $ (~a -> a) -> (~a -> a) -> a $ by syl [l3, l4]
+l6: $ (~a -> a) -> a $ by mpd [l1, l5]
+
+lemma pm2_01 (a: wff): $ (a -> ~a) -> ~a $
+----
+l1: $ (a -> ~a) -> ~a $ by syl [imim1i [dne []], pm2_18 []]
+
+-- 🤝 Conjunction (`/\`) rules:
+lemma anl (a b: wff): $ a /\ b -> a $
+----
+l1: $ ~a -> a -> ~b $ by neg_elim []
+l2: $ a /\ b -> a $ by con4i [syl [l1, dni []]]
+
+lemma anr (a b: wff): $ a /\ b -> b $
+----
+l1: $ ~b -> a -> ~b $ by ax_1 []
+l2: $ a /\ b -> b $ by con4i [syl [l1, dni []]]
+
+lemma ani (a b: wff): $ a -> b -> a /\ b $
+----
+l1: $ ~~(a -> ~b) -> a -> ~b $ by dne []
+l2: $ (a -> ~b) -> a -> ~b $ by id []
+l3: $ ~~(a -> ~b) -> a -> ~b $ by syl [l1, l2]
+l4: $ a -> ~~(a -> ~b) -> ~b $ by com12 [l3]
+l5: $ (~~(a -> ~b) -> ~b) -> b -> ~(a -> ~b) $ by ax_3 []
+l6: $ a -> b -> a /\ b $ by syl [l4, l5]
+
+-- 🤝 an_im: "If a -> c and b -> d, then a /\ b -> c /\ d."
+lemma an_im (a b c d: wff): $ a -> c $ > $ b -> d $ > $ a /\ b -> c /\ d $
+----
+l1: $ a /\ b -> c /\ d $ by mpd [syl [anr [], #2], syl [syl [anl [], #1], ani []]]
+
+-- 🤝 an_imd: Same as `an_im`, but inside a context `p`.
+lemma an_imd (p a b c d: wff): $ p -> a -> c $ > $ p -> b -> d $ > $ p -> a /\ b -> c /\ d $
+----
+l1: $ a /\ b -> a $ by anl []
+l2: $ a /\ b -> b $ by anr []
+l3: $ p -> a /\ b -> c $ by syl [#1, imim1i [l1]]
+l4: $ p -> a /\ b -> d $ by syl [#2, imim1i [l2]]
+l5: $ a /\ b -> c -> d -> c /\ d $ by a1i [ani []]
+l6: $ (a /\ b -> c) -> a /\ b -> d -> c /\ d $ by a2i [l5]
+l7: $ p -> a /\ b -> d -> c /\ d $ by syl [l3, l6]
+l8: $ (a /\ b -> d -> c /\ d) -> (a /\ b -> d) -> a /\ b -> c /\ d $ by ax_2 []
+l9: $ p -> (a /\ b -> d) -> a /\ b -> c /\ d $ by syl [l7, l8]
+l10: $ p -> a /\ b -> c /\ d $ by mpd [l4, l9]
+
+-- ============================================================
+-- 2. First-Order Quantifier Helpers
+-- ============================================================
+
+-- 🌍 al_im: "If p -> q holds, then ∀ x p -> ∀ x q."
+lemma al_im {x: num} (p q: wff x): $ p -> q $ > $ A. x p -> A. x q $
+----
+l1: $ A. x p -> A. x q $ by ax_mp [ax_4 [], ax_gen [#1]]
+
+-- 🌍 al_imd: Monotonicity of `∀` on two premises:
+-- "If p -> q -> r, then (∀ x p) -> (∀ x q) -> (∀ x r)."
+lemma al_imd {x: num} (p q r: wff x): $ p -> q -> r $ > $ A. x p -> A. x q -> A. x r $
+----
+l1: $ A. x p -> A. x q -> A. x r $ by syl [al_im [#1], ax_4 []]
+
+-- 🔍 ex_im: "If p -> q holds, then ∃ x p -> ∃ x q."
+lemma ex_im {x: num} (p q: wff x): $ p -> q $ > $ E. x p -> E. x q $
+----
+l1: $ E. x p -> E. x q $ by con3i [al_im [con3i [#1]]]
+
+-- 🔍 ex_imd: Modus ponens under quantifiers:
+-- "If p -> q -> r, then (∀ x p) -> (∃ x q) -> (∃ x r)."
+lemma ex_imd {x: num} (p q r: wff x): $ p -> q -> r $ > $ A. x p -> E. x q -> E. x r $
+----
+l1: $ A. x p -> E. x q -> E. x r $ by syl [al_imd [syl [#1, con3 []]], con3 []]

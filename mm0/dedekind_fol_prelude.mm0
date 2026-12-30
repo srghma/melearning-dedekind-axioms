@@ -1,0 +1,47 @@
+-- 🏭 DEDEKIND COMPLETENESS IN FIRST-ORDER LOGIC (FOL Specification)
+--
+-- 👶 ELI5 EXPLANATION:
+-- In First-Order Logic (FOL), variables can ONLY be individual numbers (x = 3.14).
+-- FOL is completely BLIND to whole sets — you cannot write "for all sets S"!
+--
+-- So how can FOL express Dedekind Completeness ("every bounded set has a supremum")?
+-- Answer: IT CANNOT write it as one sentence!
+-- Instead, it builds a FACTORY (an "axiom schema"):
+--   "Take ANY formula ph(x) that describes a set (like x*x < 2).
+--    Stamp out one separate FOL axiom claiming that this specific set has a supremum."
+--
+-- Because there are infinitely many formulas, this produces an
+-- INFINITE LIST OF FOL AXIOMS!
+
+import "dedekind_common.mm0";
+
+-- 🧩 Plug a number `a` into a 1-variable formula `ph(x)`.
+-- Reads: "there is some x equal to a such that ph(x) holds."
+-- This is the standard FOL trick to substitute a term `a` into a formula `ph`
+-- without needing a built-in primitive substitution operator.
+-- Notice: in MM0, `{x: num}` in a `def` is an explicit parameter (call: `app x ph a`).
+def app {x: num} (ph: wff x) (a: num): wff = $ E. x (x = a /\ ph) $;
+
+-- 🚧 Upper Bound `UB(ph, x1)`: "`x1` is a ceiling for every number matching `ph`."
+-- Blackboard math: `∀ x2, ph(x2) -> x2 <= x1`.
+def ub_fol {x .x2: num} (ph: wff x) (x1: num): wff =
+  $ A. x2 (app x ph x2 -> x2 <= x1) $;
+
+-- 🏆 Least Upper Bound `LUB(ph, x1)`: "`x1` is the LOWEST ceiling for `ph`."
+-- Blackboard math:
+--   1. `x1` is an upper bound (`ub_fol ph x1`).
+--   2. No other upper bound `x2` can sneak below `x1`: `∀ x2, ub_fol ph x2 -> x1 <= x2`.
+def lub_fol {x .x2: num} (ph: wff x) (x1: num): wff =
+  $ ub_fol x ph x1 /\ A. x2 (ub_fol x ph x2 -> x1 <= x2) $;
+
+-- ♾️ DEDEKIND COMPLETENESS AXIOM SCHEMA (FOL):
+-- Notice the free formula parameter `(ph: wff x)`:
+-- MM0 treats this declaration as an INFINITE FAMILY OF AXIOMS —
+-- one copy stamped out for every formula `ph` you could ever write down!
+--
+-- Reads:
+--   "IF the definable set {x | ph(x)} has at least one number (E. x0 ...)
+--    AND has some ceiling (E. x1 ...),
+--    THEN it has a lowest ceiling (E. x2 ...)."
+axiom ax_dedekind_fol {x x0 x1 x2: num} (ph: wff x):
+  $ (E. x0 (app x ph x0) /\ E. x1 (ub_fol x ph x1)) -> E. x2 (lub_fol x ph x2) $;

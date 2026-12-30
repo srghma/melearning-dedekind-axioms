@@ -1,0 +1,21 @@
+name = "dedekind-cslib"
+defaultTargets = ["CslibDedekindExample"]
+packagesDir = "/home/srghma/projects/lean-projects-that-can-have-linear-logics/cslib/.lake/packages"
+
+[leanOptions]
+weak.linter.mathlibStandardSet = true
+weak.linter.flexible = true
+weak.linter.pythonStyle = false
+weak.linter.checkInitImports = false
+weak.linter.allScriptsDocumented = false
+weak.linter.unicodeLinter = false
+
+[[require]]
+name = "cslib"
+path = "/home/srghma/projects/lean-projects-that-can-have-linear-logics/cslib"
+
+[[lean_lib]]
+name = "CslibDedekindExample"
+globs = ["CslibDedekindExample.+"]
+leanOptions = {weak.linter.style.header = false}
+allowNonModules = true

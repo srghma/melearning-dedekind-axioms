@@ -1,0 +1,116 @@
+-- 🧱 SHARED LOGIC TOOLBOX (MM1 Proof Library)
+--
+-- This file builds all everyday reasoning tools out of the raw primitive axioms
+-- declared in `dedekind_common.mm0`:
+--   ax_1:  a -> b -> a
+--   ax_2:  (a -> b -> c) -> (a -> b) -> a -> c
+--   ax_3:  (~a -> ~b) -> b -> a
+--   ax_mp: a -> b > a > b
+
+import "dedekind_common.mm0";
+
+-- ============================================================
+-- 1. Propositional Reasoning Helpers
+-- ============================================================
+
+-- 🎁 a1i: Introduce a premise: from `b`, derive `a -> b`.
+theorem a1i (a b: wff) (h: $ b $): $ a -> b $ = '(ax_mp (ax_1) h);
+
+-- 🎁 a2i: Distribute implication: from `a -> b -> c`, derive `(a -> b) -> a -> c`.
+theorem a2i (a b c: wff) (h: $ a -> b -> c $): $ (a -> b) -> a -> c $ = '(ax_mp (ax_2) h);
+
+-- 🔗 mpd: Modus ponens under a context:
+-- If under `a` we know `b`, and under `a` we know `b -> c`, then under `a` we know `c`.
+theorem mpd (a b c: wff) (h1: $ a -> b $) (h2: $ a -> b -> c $): $ a -> c $ = '(ax_mp (a2i h2) h1);
+
+-- 🚂 syl (Syllogism / Chain rule): "If a -> b and b -> c, then a -> c."
+theorem syl (a b c: wff) (h1: $ a -> b $) (h2: $ b -> c $): $ a -> c $ = '(mpd h1 (a1i h2));
+
+-- 🪞 id: Identity: `a -> a` (every statement implies itself).
+theorem id (a: wff): $ a -> a $ = '(ax_mp (a2i (ax_1)) (! ax_1 a a));
+
+-- 🔀 com12: Commute premises: "If p -> q -> r, then q -> p -> r."
+theorem com12 (p q r: wff) (h: $ p -> q -> r $): $ q -> p -> r $ = '(syl (ax_1) (a2i h));
+
+-- 💥 neg_elim: Principle of explosion: "From ~a, a implies anything: `~a -> a -> b`."
+theorem neg_elim (a b: wff): $ ~a -> a -> b $ = '(syl (ax_1) (ax_3));
+
+-- 🎭 Double negation elimination: `~~a -> a`.
+theorem dne (a: wff): $ ~~a -> a $ = '(mpd (neg_elim) (com12 (ax_3)));
+
+-- 🎭 Double negation introduction: `a -> ~~a`.
+theorem dni (a: wff): $ a -> ~~a $ = '(ax_mp (ax_3) dne);
+
+-- 🔄 con3i: Contraposition inference: from `a -> b`, conclude `~b -> ~a`.
+theorem con3i (a b: wff) (h: $ a -> b $): $ ~b -> ~a $ = '(ax_mp (ax_3) (syl dne (syl h dni)));
+
+-- 🔄 con4i: Reverse contraposition: from `~a -> ~b`, conclude `b -> a`.
+theorem con4i (a b: wff) (h: $ ~a -> ~b $): $ b -> a $ = '(ax_mp (ax_3) h);
+
+-- ➡️ imim1i: "If a -> b, then (b -> c) -> (a -> c)."
+theorem imim1i (a b c: wff) (h: $ a -> b $): $ (b -> c) -> a -> c $ = '(com12 (syl h (com12 id)));
+
+-- ➡️ imim2i: "If b -> c, then (a -> b) -> (a -> c)."
+theorem imim2i (a b c: wff) (h: $ b -> c $): $ (a -> b) -> a -> c $ = '(a2i (a1i h));
+
+-- ➡️ imim2: Implication congruence theorem: `(b -> c) -> (a -> b) -> a -> c`.
+theorem imim2 (a b c: wff): $ (b -> c) -> (a -> b) -> a -> c $ = '(syl (ax_1) (ax_2));
+
+-- 🚂 syld: Syllogism under a hypothesis `p`:
+-- "If p -> a -> b and p -> b -> c, then p -> a -> c."
+theorem syld (p a b c: wff) (h1: $ p -> a -> b $) (h2: $ p -> b -> c $): $ p -> a -> c $ =
+  '(mpd h1 (syl h2 imim2));
+
+-- 🔄 imim12d: Replace both sides of an implication under hypothesis `p`:
+-- "If p -> (a -> b) and p -> (c -> d), then p -> (b -> c) -> (a -> d)."
+theorem imim12d (p a b c d: wff) (h1: $ p -> a -> b $) (h2: $ p -> c -> d $):
+  $ p -> (b -> c) -> a -> d $ =
+  '(syld (syl h1 (com12 imim2)) (syl h2 imim2));
+
+-- 🔄 Contraposition theorems (as implications inside the object language):
+theorem con3 (a b: wff): $ (a -> b) -> ~b -> ~a $ =
+  '(syl (syl (imim1i dne) (imim2i dni)) (ax_3));
+
+theorem con2 (a b: wff): $ (a -> ~b) -> b -> ~a $ =
+  '(syl con3 (imim1i dni));
+
+-- ⚡ Peirce-style lemmas:
+theorem pm2_18 (a: wff): $ (~a -> a) -> a $ = '(mpd id (syl (a2i neg_elim) (ax_3)));
+theorem pm2_01 (a: wff): $ (a -> ~a) -> ~a $ = '(syl (imim1i dne) pm2_18);
+
+-- 🤝 Conjunction (`/\`) rules:
+theorem anl (a b: wff): $ a /\ b -> a $ = '(con4i (syl neg_elim dni));
+theorem anr (a b: wff): $ a /\ b -> b $ = '(con4i (syl (ax_1) dni));
+theorem ani (a b: wff): $ a -> b -> a /\ b $ = '(syl (com12 (syl dne id)) (ax_3));
+
+-- 🤝 an_im: "If a -> c and b -> d, then a /\ b -> c /\ d."
+theorem an_im (a b c d: wff) (h1: $ a -> c $) (h2: $ b -> d $): $ a /\ b -> c /\ d $ =
+  '(mpd (syl anr h2) (syl (syl anl h1) ani));
+
+-- 🤝 an_imd: Same as `an_im`, but inside a context `p`.
+theorem an_imd (p a b c d: wff) (h1: $ p -> a -> c $) (h2: $ p -> b -> d $):
+  $ p -> a /\ b -> c /\ d $ =
+  '(mpd (syl h2 (imim1i anr))
+        (syl (syl (syl h1 (imim1i anl)) (imim2i ani)) (ax_2)));
+
+-- ============================================================
+-- 2. First-Order Quantifier Helpers
+-- ============================================================
+
+-- 🌍 al_im: "If p -> q holds, then ∀ x p -> ∀ x q."
+theorem al_im {x: num} (p q: wff x) (h: $ p -> q $): $ A. x p -> A. x q $ =
+  '(ax_mp (ax_4) (ax_gen h));
+
+-- 🌍 al_imd: Monotonicity of `∀` on two premises:
+-- "If p -> q -> r, then (∀ x p) -> (∀ x q) -> (∀ x r)."
+theorem al_imd {x: num} (p q r: wff x) (h: $ p -> q -> r $): $ A. x p -> A. x q -> A. x r $ =
+  '(syl (al_im h) (ax_4));
+
+-- 🔍 ex_im: "If p -> q holds, then ∃ x p -> ∃ x q."
+theorem ex_im {x: num} (p q: wff x) (h: $ p -> q $): $ E. x p -> E. x q $ =
+  '(con3i (al_im (con3i h)));
+
+-- 🔍 ex_imd: Modus ponens under quantifiers:
+-- "If p -> q -> r, then (∀ x p) -> (∃ x q) -> (∃ x r)."
+theorem ex_imd {x: num} (p q r: wff x) (h: $ p -> q -> r $): $ A. x p -> E. x q -> E. x r $ =
+  '(syl (al_imd (syl h con3)) con3);

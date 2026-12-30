@@ -1,0 +1,9 @@
+import "dedekind_fol_prelude.mm0";
+
+-- 📄 One concrete instance of the schema:
+-- Here we assert that `{x | x² < 2}` has a least upper bound.
+-- This statement is verified against the binary proof certificate in `dedekind_fol.mmb`!
+theorem sqrt2_completeness_fol {x0 x1 x2: num}:
+  $ (E. x0 (sqrt2_cut x0) /\ E. x1 (A. x2 (sqrt2_cut x2 -> x2 <= x1))) ->
+      E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+             A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $;

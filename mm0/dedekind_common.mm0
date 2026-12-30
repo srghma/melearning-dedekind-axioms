@@ -1,0 +1,126 @@
+-- 🧱 SHARED CORE: THE LEGO BRICK BOX (MM0 Specification)
+--
+-- This file defines the shared vocabulary used by BOTH First-Order Logic (FOL)
+-- and Second-Order Logic (SOL):
+--   1. Connectives: ->, ~, /\, \/, <->
+--   2. Minimal classical logic rules (Łukasiewicz ax_1, ax_2, ax_3 + Modus Ponens)
+--   3. The number domain `num` (which could be interpreted as ℝ OR as ℚ!)
+--   4. Quantifiers over numbers: A. (for all) and E. (there exists)
+--   5. Arithmetic symbols: 0, 1, 2, +, *, =, <, <=
+--   6. Minimal first-order quantifier & equality axioms
+--   7. The benchmark cut: sqrt2_cut(x) := x * x < 2
+
+delimiter $ ( { ~ $  $ } ) , $;
+
+-- ============================================================
+-- 1. Well-Formed Formulas (wff): statements that can be true or false
+-- ============================================================
+
+-- `provable` means we can assert theorems of this sort ($ |- p $).
+-- `strict` means formulas cannot have loose dangling variable binders.
+free strict provable sort wff;
+
+-- ➡️ Implication: `p -> q` means "if p is true, then q is true."
+term im (p q: wff): wff; infixr im: $->$ prec 25;
+
+-- 🚫 Negation: `~p` means "p is false."
+term not (p: wff): wff; prefix not: $~$ prec 41;
+
+-- 🤝 Conjunction: `a /\ b` means "both a and b are true."
+-- In classical logic, `a AND b` is defined as `NOT (a IMPLIES NOT b)`.
+def an (a b: wff): wff = $ ~(a -> ~b) $;
+infixl an: $/\$ prec 34;
+
+-- 🔀 Disjunction: `a \/ b` means "at least one of a or b is true."
+-- Defined as: `IF not a, THEN b`.
+def or (a b: wff): wff = $ ~a -> b $;
+infixl or: $\/$ prec 30;
+
+-- ↔️ Equivalence: `a <-> b` means "a and b agree on truth value."
+def iff (a b: wff): wff = $ (a -> b) /\ (b -> a) $;
+infixl iff: $<->$ prec 20;
+
+-- ============================================================
+-- 2. Classical Propositional Logic (Łukasiewicz 3-axiom system)
+-- ============================================================
+-- Together with Modus Ponens (ax_mp), these 3 axioms generate ALL of
+-- classical propositional logic (tautologies, law of excluded middle, etc.)
+
+-- 📜 Axiom 1 (Weakening): "If `a` is true, then `b` implying `a` is also true."
+axiom ax_1 (a b: wff): $ a -> b -> a $;
+
+-- 📜 Axiom 2 (Distribution): "Implication distributes across implication."
+axiom ax_2 (a b c: wff): $ (a -> b -> c) -> (a -> b) -> a -> c $;
+
+-- 📜 Axiom 3 (Contraposition): "If `~a -> ~b`, then `b -> a`."
+axiom ax_3 (a b: wff): $ (~a -> ~b) -> b -> a $;
+
+-- 🔨 Modus Ponens (ax_mp): The one inference engine:
+-- "Given `a -> b` and given `a`, conclude `b`."
+axiom ax_mp (a b: wff): $ a -> b $ > $ a $ > $ b $;
+
+-- ============================================================
+-- 3. The Number World (`num`)
+-- ============================================================
+-- `num` represents an ordered field of numbers.
+-- Notice: this exact same syntax can describe the Real numbers (ℝ)
+-- OR the Rational numbers (ℚ)!
+--| @vars x
+sort num;
+
+-- 🌍 Universal quantifier: `A. x p` means "for every number x, p holds."
+-- `(p: wff x)` means the formula p is allowed to talk about variable x.
+term al {x: num} (p: wff x): wff; prefix al: $A.$ prec 41;
+
+-- 🔍 Existential quantifier: `E. x p` means "there exists at least one x where p holds."
+-- In classical logic: "there is an x with p" = "it is NOT the case that for all x, NOT p".
+def ex {x: num} (p: wff x): wff = $ ~(A. x ~p) $;
+prefix ex: $E.$ prec 41;
+
+-- 🧮 Number constants and operations:
+term zero: num; prefix zero: $0$ prec max;
+term one: num; prefix one: $1$ prec max;
+term add (a b: num): num; infixl add: $+$ prec 64;
+term mul (a b: num): num; infixl mul: $*$ prec 70;
+
+term eq (a b: num): wff; infixl eq: $=$ prec 50;
+term lt (a b: num): wff; infixl lt: $<$ prec 50;
+
+-- 2️⃣ Shortcut for 2: `1 + 1`.
+def two: num = $ 1 + 1 $; prefix two: $2$ prec max;
+
+-- 📏 Less-than-or-equal: `a <= b` means `a < b` OR `a = b`.
+def le (a b: num): wff = $ a < b \/ a = b $;
+infixl le: $<=$ prec 50;
+
+-- ============================================================
+-- 4. Minimal First-Order Quantifier & Equality Rules
+-- ============================================================
+-- Standard textbook FOL axioms (matching `examples/peano.mm0`).
+
+-- 🎯 Generalization: "If `p` is proven with no assumptions about `x`, then `∀ x, p`."
+axiom ax_gen {x: num} (p: wff x): $ p $ > $ A. x p $;
+
+-- 📦 Quantifier Distribution: `∀ x (p -> q) -> (∀ x p -> ∀ x q)`.
+axiom ax_4 {x: num} (p q: wff x): $ A. x (p -> q) -> A. x p -> A. x q $;
+
+-- 👻 Vacuous Quantification: If `p` doesn't mention `x`, then `p -> ∀ x p`.
+axiom ax_5 {x: num} (p: wff): $ p -> A. x p $;
+
+-- 🔍 Domain Non-emptiness: "Every number `a` exists in the domain: `∃ x, x = a`."
+axiom ax_6 (a: num) {x: num}: $ E. x x = a $;
+
+-- ⚖️ Equality is an equivalence relation and a congruence for `*` and `<`:
+axiom ax_eq_refl (a: num): $ a = a $;
+axiom ax_eq_sym (a b: num): $ a = b -> b = a $;
+axiom ax_eq_mul (a b c d: num): $ a = b -> c = d -> a * c = b * d $;
+axiom ax_eq_lt (a b c d: num): $ a = b -> c = d -> (a < c -> b < d) $;
+
+-- ============================================================
+-- 5. The Benchmark Cut: `{x | x * x < 2}`
+-- ============================================================
+-- This is the famous set used to show that ℚ has a "hole" at √2:
+-- - In ℝ: this set has a least upper bound (namely, the real number √2).
+-- - In ℚ: this set has upper bounds (like 2, 1.5, 1.42), but NO lowest rational
+--         ceiling, because √2 is irrational!
+def sqrt2_cut (x: num): wff = $ x * x < 2 $;

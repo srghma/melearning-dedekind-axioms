@@ -1,0 +1,8 @@
+import "dedekind_sol_prelude.mm0";
+
+-- 📄 Dedekind completeness for the √2 cut in Second-Order Logic:
+-- Proved by combining `ax_dedekind_sol` with `ax_comp`!
+theorem sqrt2_completeness_sol {x0 x1 x2: num}:
+  $ (E. x0 (sqrt2_cut x0) /\ E. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1))) ->
+      E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+             A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $;

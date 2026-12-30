@@ -1,0 +1,118 @@
+-- ✅ FOL PROOF: DEDUCING `√2` COMPLETENESS FROM THE SCHEMA (Aufbau Proof)
+--
+-- 👶 ELI5 EXPLANATION:
+-- We take the infinite factory `ax_dedekind_fol` and plug in the formula
+--   ph(x) := sqrt2_cut(x)  (i.e. x*x < 2).
+--
+-- The factory stamps out:
+--   (E. x0 (app x (sqrt2_cut x) x0) /\ E. x1 (ub_fol ...)) -> E. x2 (lub_fol ...)
+--
+-- But that statement uses our helper wrapper `app x (sqrt2_cut x) a`.
+-- So we:
+--   1. Prove `app x (sqrt2_cut x) a <-> sqrt2_cut a`.
+--   2. Lift this equivalence through `ub_fol` and `lub_fol`.
+--   3. Conclude `sqrt2_completeness_fol` matching `dedekind_fol.mm0` exactly!
+--
+-- Note: `dedekind_common.auf` is loaded automatically via import "dedekind_common.mm0".
+
+-- ============================================================
+-- 1. Equivalence: `app x (sqrt2_cut x) a <-> sqrt2_cut a`
+-- ============================================================
+
+-- ⚖️ Congruence: if x = a, then x² < 2 implies a² < 2.
+lemma eq_sqrt2_cut (x a: num): $ x = a -> sqrt2_cut x -> sqrt2_cut a $
+----
+l1: $ x = a -> x * x = a * a $ by mpd [id [], ax_eq_mul []]
+l2: $ x * x = a * a -> 2 = 2 -> x * x < 2 -> a * a < 2 $ by ax_eq_lt []
+l3: $ 2 = 2 -> x * x = a * a -> x * x < 2 -> a * a < 2 $ by com12 [l2]
+l4: $ x * x = a * a -> sqrt2_cut x -> sqrt2_cut a $ by ax_mp [l3, ax_eq_refl []]
+l5: $ x = a -> sqrt2_cut x -> sqrt2_cut a $ by syl [l1, l4]
+
+-- ➡️ Forward: `(∃ x, x = a /\ x² < 2) -> a² < 2`.
+lemma app_sqrt2_mp {x: num} (a: num): $ app x (sqrt2_cut x) a -> sqrt2_cut a $
+----
+l1: $ x = a /\ sqrt2_cut x -> sqrt2_cut a $ by mpd [anr [], syl [anl [], eq_sqrt2_cut []]]
+l2: $ ~sqrt2_cut a -> ~(x = a /\ sqrt2_cut x) $ by con3i [l1]
+l3: $ ~sqrt2_cut a -> A. x ~sqrt2_cut a $ by ax_5 []
+l4: $ A. x ~sqrt2_cut a -> A. x ~(x = a /\ sqrt2_cut x) $ by al_im [l2]
+l5: $ ~sqrt2_cut a -> A. x ~(x = a /\ sqrt2_cut x) $ by syl [l3, l4]
+l6: $ A. x ~(x = a /\ sqrt2_cut x) -> ~~A. x ~(x = a /\ sqrt2_cut x) $ by dni []
+l7: $ app x (sqrt2_cut x) a -> sqrt2_cut a $ by con4i [syl [l5, l6]]
+
+-- ⚖️ Reverse congruence: if x = a, then a² < 2 implies x² < 2.
+lemma eq_sqrt2_cut_rev (x a: num): $ x = a -> sqrt2_cut a -> sqrt2_cut x $
+----
+l1: $ x = a -> sqrt2_cut a -> sqrt2_cut x $ by syl [ax_eq_sym [], eq_sqrt2_cut []]
+
+-- 🧩 Core contradiction step:
+-- "If a² < 2, but for all x it's NOT the case that (x = a /\ x² < 2), then x ≠ a for all x."
+lemma app_sqrt2_mpr_step (x a: num):
+  $ sqrt2_cut a -> ~(x = a /\ sqrt2_cut x) -> ~x = a $
+----
+l1: $ sqrt2_cut a -> x = a -> sqrt2_cut x $ by com12 [eq_sqrt2_cut_rev []]
+l2: $ (sqrt2_cut x -> ~x = a) -> (x = a -> sqrt2_cut x) -> (x = a -> ~x = a) $ by imim2 []
+l3: $ (x = a -> sqrt2_cut x) -> (sqrt2_cut x -> ~x = a) -> (x = a -> ~x = a) $ by com12 [l2]
+l4: $ sqrt2_cut a -> (sqrt2_cut x -> ~x = a) -> (x = a -> ~x = a) $ by syl [l1, l3]
+l5: $ (x = a -> ~x = a) -> ~x = a $ by pm2_01 []
+l6: $ sqrt2_cut a -> (sqrt2_cut x -> ~x = a) -> ~x = a $ by syl [l4, imim2i [l5]]
+l7: $ (x = a -> ~sqrt2_cut x) -> sqrt2_cut x -> ~x = a $ by con2 []
+l8: $ ~(x = a /\ sqrt2_cut x) -> x = a -> ~sqrt2_cut x $ by dne []
+l9: $ sqrt2_cut a -> ~(x = a /\ sqrt2_cut x) -> ~x = a $ by syl [l6, imim1i [syl [l8, l7]]]
+
+-- ⬅️ Backward: `a² < 2 -> ∃ x (x = a /\ x² < 2)`.
+-- Contradicts `ax_6` (∃ x, x = a) if the set were empty!
+lemma app_sqrt2_mpr {x: num} (a: num): $ sqrt2_cut a -> app x (sqrt2_cut x) a $
+----
+l1: $ sqrt2_cut a -> A. x sqrt2_cut a $ by ax_5 []
+l2: $ A. x sqrt2_cut a -> A. x (~(x = a /\ sqrt2_cut x) -> ~x = a) $ by al_im [app_sqrt2_mpr_step []]
+l3: $ A. x (~(x = a /\ sqrt2_cut x) -> ~x = a) -> A. x ~(x = a /\ sqrt2_cut x) -> A. x ~x = a $ by ax_4 []
+l4: $ sqrt2_cut a -> A. x ~(x = a /\ sqrt2_cut x) -> A. x ~x = a $ by syl [l1, syl [l2, l3]]
+l5: $ (A. x ~(x = a /\ sqrt2_cut x) -> A. x ~x = a) -> ~A. x ~x = a -> ~A. x ~(x = a /\ sqrt2_cut x) $ by con3 []
+l6: $ sqrt2_cut a -> app x (sqrt2_cut x) a $ by syl [l4, ax_mp [com12 [l5], ax_6 []]]
+
+-- ============================================================
+-- 2. Lift the equivalence through `ub_fol` and `lub_fol`
+-- ============================================================
+
+-- 🚧 Upper bound forward & backward rewriting:
+lemma ub_mp {x x2: num} (x1: num):
+  $ ub_fol x (sqrt2_cut x) x1 -> A. x2 (sqrt2_cut x2 -> x2 <= x1) $
+----
+l1: $ ub_fol x (sqrt2_cut x) x1 -> A. x2 (sqrt2_cut x2 -> x2 <= x1) $ by al_im [imim1i [app_sqrt2_mpr []]]
+
+lemma ub_mpr {x x2: num} (x1: num):
+  $ A. x2 (sqrt2_cut x2 -> x2 <= x1) -> ub_fol x (sqrt2_cut x) x1 $
+----
+l1: $ A. x2 (sqrt2_cut x2 -> x2 <= x1) -> ub_fol x (sqrt2_cut x) x1 $ by al_im [imim1i [app_sqrt2_mp []]]
+
+-- 🏆 Least upper bound rewriting:
+lemma lub_mp {x x0 x1 x2: num}:
+  $ lub_fol x (sqrt2_cut x) x2 ->
+    (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+     A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $
+----
+l1: $ A. x0 (sqrt2_cut x0 -> x0 <= x1) -> ub_fol x (sqrt2_cut x) x1 $ by ub_mpr []
+l2: $ (ub_fol x (sqrt2_cut x) x1 -> x2 <= x1) -> (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1) $ by imim1i [l1]
+l3: $ lub_fol x (sqrt2_cut x) x2 ->
+    (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+     A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $ by an_im [ub_mp [], al_im [l2]]
+
+-- ============================================================
+-- 3. Combine: Instantiate `ax_dedekind_fol`!
+-- ============================================================
+
+-- 🏁 Proves the exact theorem declared in `dedekind_fol.mm0`:
+sqrt2_completeness_fol
+----------------------
+l1: $ E. x0 (sqrt2_cut x0) -> E. x0 (app x (sqrt2_cut x) x0) $ by ex_im [app_sqrt2_mpr []]
+l2: $ E. x1 (A. x2 (sqrt2_cut x2 -> x2 <= x1)) -> E. x1 (ub_fol x (sqrt2_cut x) x1) $ by ex_im [ub_mpr []]
+l3: $ (E. x0 (sqrt2_cut x0) /\ E. x1 (A. x2 (sqrt2_cut x2 -> x2 <= x1))) ->
+      (E. x0 (app x (sqrt2_cut x) x0) /\ E. x1 (ub_fol x (sqrt2_cut x) x1)) $ by an_im [l1, l2]
+l4: $ (E. x0 (app x (sqrt2_cut x) x0) /\ E. x1 (ub_fol x (sqrt2_cut x) x1)) ->
+      E. x2 (lub_fol x (sqrt2_cut x) x2) $ by ax_dedekind_fol []
+l5: $ E. x2 (lub_fol x (sqrt2_cut x) x2) ->
+      E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+             A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $ by ex_im [lub_mp []]
+l6: $ (E. x0 (sqrt2_cut x0) /\ E. x1 (A. x2 (sqrt2_cut x2 -> x2 <= x1))) ->
+      E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+             A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $ by syl [l3, syl [l4, l5]]

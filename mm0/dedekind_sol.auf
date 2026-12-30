@@ -1,0 +1,167 @@
+-- 👑 SOL PROOF: DEDUCING `√2` COMPLETENESS FROM THE SINGLE SOL AXIOM (Aufbau Proof)
+--
+-- 👶 ELI5 EXPLANATION:
+-- Notice the dramatic difference from `dedekind_fol.auf`:
+-- In FOL, we instantiated a *schema parameter* `ph := sqrt2_cut x`.
+--
+-- In SOL, `ax_dedekind_sol` is ONE single closed sentence:
+--   `∀² S, (nonempty(S) /\ bounded(S)) -> has_lub(S)`.
+--
+-- To apply it to `sqrt2_cut`:
+--   1. We invoke Comprehension (`ax_comp`): "there EXISTS a set S = {x | x² < 2}."
+--   2. Under that S, `ax_dedekind_sol` gives us the supremum!
+--   3. We eliminate the existential quantifier `E.2 S` using `ex2_const`.
+--
+-- That's why in Henkin semantics (like our Lean model with only singletons on ℚ),
+-- SOL completeness can hold while `√2` fails — because `ax_comp` refuses to
+-- build the set `{x | x² < 2}`!
+--
+-- Note: `dedekind_common.auf` is loaded automatically via import "dedekind_common.mm0".
+
+-- ============================================================
+-- 1. Second-Order Quantifier Helpers
+-- ============================================================
+
+-- 👑 al2_im: "If p -> q, then ∀² S p -> ∀² S q."
+lemma al2_im {S: set} (p q: wff S): $ p -> q $ > $ A.2 S p -> A.2 S q $
+----
+l1: $ A.2 S p -> A.2 S q $ by ax_mp [ax_42 [], ax_gen2 [#1]]
+
+-- 👑 al2_imd: Distribution of `∀²` over two premises.
+lemma al2_imd {S: set} (p q r: wff S): $ p -> q -> r $ > $ A.2 S p -> A.2 S q -> A.2 S r $
+----
+l1: $ A.2 S p -> A.2 S q -> A.2 S r $ by syl [al2_im [#1], ax_42 []]
+
+-- 🔍 ex2_imp: "If from `p(S)` we can prove `q` (which doesn't depend on S),
+--             then `∃² S p(S) -> q`."
+lemma ex2_imp {S: set} (p: wff S) (q: wff): $ p -> q $ > $ E.2 S p -> q $
+----
+l1: $ ~q -> A.2 S ~q $ by ax_52 []
+l2: $ A.2 S ~q -> A.2 S ~p $ by al2_im [con3i [#1]]
+l3: $ ~q -> A.2 S ~p $ by syl [l1, l2]
+l4: $ A.2 S ~p -> ~~A.2 S ~p $ by dni []
+l5: $ E.2 S p -> q $ by con4i [syl [l3, l4]]
+
+-- 🔍 ex2_imd: Modus ponens under a second-order quantifier:
+-- "(∀² S p) -> (∃² S q) -> (∃² S r)."
+lemma ex2_imd {S: set} (p q r: wff S): $ p -> q -> r $ > $ A.2 S p -> E.2 S q -> E.2 S r $
+----
+l1: $ A.2 S p -> E.2 S q -> E.2 S r $ by syl [al2_imd [syl [#1, con3 []]], con3 []]
+
+-- 📦 ex2_const: If `p` doesn't mention `S`, then `(∃² S p) -> p`.
+lemma ex2_const {S: set} (p: wff): $ E.2 S p -> p $
+----
+l1: $ E.2 S p -> p $ by ex2_imp [id []]
+
+-- ============================================================
+-- 2. Transfer properties between `sqrt2_cut` and `S`
+-- ============================================================
+-- Given `∀ x, x ∈ S <-> x² < 2`, lift the equivalence through:
+--   nonempty, bounded, and lub.
+
+-- 🧺 If `S` matches `sqrt2_cut`, then `sqrt2_cut` nonempty implies `S` nonempty:
+lemma nonempty_lift {x0: num} (S: set):
+  $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> E. x0 (sqrt2_cut x0) -> E. x0 (x0 es. S) $
+----
+l1: $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> E. x0 (sqrt2_cut x0) -> E. x0 (x0 es. S) $ by ex_imd [anr []]
+
+-- 🚧 Upper bounds for `sqrt2_cut` are upper bounds for `S`:
+lemma ub_mpr_sol {x2: num} (S: set) (x1: num):
+  $ A. x2 (x2 es. S <-> sqrt2_cut x2) -> A. x2 (sqrt2_cut x2 -> x2 <= x1) -> ub_sol S x1 $
+----
+l1: $ A. x2 (x2 es. S <-> sqrt2_cut x2) -> A. x2 (sqrt2_cut x2 -> x2 <= x1) -> ub_sol S x1 $ by al_imd [syl [anl [], com12 [imim2 []]]]
+
+-- 🚧 Upper bounds for `S` are upper bounds for `sqrt2_cut`:
+lemma ub_mp_sol {x0: num} (S: set) (x2: num):
+  $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> ub_sol S x2 -> A. x0 (sqrt2_cut x0 -> x0 <= x2) $
+----
+l1: $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> ub_sol S x2 -> A. x0 (sqrt2_cut x0 -> x0 <= x2) $ by al_imd [syl [anr [], com12 [imim2 []]]]
+
+-- 🚧 Boundedness transfers from `sqrt2_cut` to `S`:
+lemma bounded_lift {x1 x2: num} (S: set):
+  $ A. x2 (x2 es. S <-> sqrt2_cut x2) ->
+    E. x1 (A. x2 (sqrt2_cut x2 -> x2 <= x1)) -> E. x1 (ub_sol S x1) $
+----
+l1: $ A. x2 (x2 es. S <-> sqrt2_cut x2) -> A. x1 (A. x2 (x2 es. S <-> sqrt2_cut x2)) $ by ax_5 []
+l2: $ A. x1 (A. x2 (x2 es. S <-> sqrt2_cut x2)) ->
+      E. x1 (A. x2 (sqrt2_cut x2 -> x2 <= x1)) -> E. x1 (ub_sol S x1) $ by ex_imd [ub_mpr_sol []]
+l3: $ A. x2 (x2 es. S <-> sqrt2_cut x2) ->
+    E. x1 (A. x2 (sqrt2_cut x2 -> x2 <= x1)) -> E. x1 (ub_sol S x1) $ by syl [l1, l2]
+
+-- 🏆 Least upper bounds for `S` are least upper bounds for `sqrt2_cut`:
+lemma lub_mp_sol {x0 x1 x2: num} (S: set):
+  $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> lub_sol S x2 ->
+    (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+     A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $
+----
+l1: $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> A. x1 (A. x0 (x0 es. S <-> sqrt2_cut x0)) $ by ax_5 []
+l2a: $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> A. x0 (sqrt2_cut x0 -> x0 <= x1) -> ub_sol S x1 $ by ub_mpr_sol []
+l2b: $ (ub_sol S x1 -> x2 <= x1) -> (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1) -> (ub_sol S x1 -> x2 <= x1) $ by ax_1 []
+l2c: $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> (ub_sol S x1 -> x2 <= x1) -> (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1) $ by syl [l2a, com12 [imim2 []]]
+l2: $ A. x1 (A. x0 (x0 es. S <-> sqrt2_cut x0)) ->
+      A. x1 (ub_sol S x1 -> x2 <= x1) ->
+      A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1) $ by al_imd [l2c]
+l3: $ A. x0 (x0 es. S <-> sqrt2_cut x0) ->
+      A. x1 (ub_sol S x1 -> x2 <= x1) ->
+      A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1) $ by syl [l1, l2]
+l4: $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> lub_sol S x2 ->
+    (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+     A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $ by an_imd [ub_mp_sol [], l3]
+
+lemma lub_lift {x0 x1 x2: num} (S: set):
+  $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> E. x2 (lub_sol S x2) ->
+    E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+           A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $
+----
+l1: $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> A. x2 (A. x0 (x0 es. S <-> sqrt2_cut x0)) $ by ax_5 []
+l2: $ A. x2 (A. x0 (x0 es. S <-> sqrt2_cut x0)) ->
+      E. x2 (lub_sol S x2) ->
+      E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+             A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $ by ex_imd [lub_mp_sol []]
+l3: $ A. x0 (x0 es. S <-> sqrt2_cut x0) -> E. x2 (lub_sol S x2) ->
+    E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+           A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $ by syl [l1, l2]
+
+-- ============================================================
+-- 3. Combine: Dedekind Completeness + Comprehension!
+-- ============================================================
+
+-- 🔗 Step A: If `S` is the cut `{x | x² < 2}`, and `S` has a supremum,
+--            then `{x | x² < 2}` has a supremum!
+lemma sqrt2_from_set_body {S: set} {x0 x1 x2: num}:
+  $ A. x0 (x0 es. S <-> sqrt2_cut x0) ->
+    ((E. x0 (x0 es. S) /\ E. x1 (ub_sol S x1)) -> E. x2 (lub_sol S x2)) ->
+    ((E. x0 (sqrt2_cut x0) /\ E. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1))) ->
+     E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+            A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1))) $
+----
+l1: $ A. x0 (x0 es. S <-> sqrt2_cut x0) ->
+    ((E. x0 (x0 es. S) /\ E. x1 (ub_sol S x1)) -> E. x2 (lub_sol S x2)) ->
+    ((E. x0 (sqrt2_cut x0) /\ E. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1))) ->
+     E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+            A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1))) $ by imim12d [an_imd [nonempty_lift [], bounded_lift []], lub_lift []]
+
+-- 🏁 Step B: Proves the exact theorem declared in `dedekind_sol.mm0`:
+--   1. `ax_dedekind_sol`: `∀² S, (nonempty /\ bounded -> has_lub)`.
+--   2. `ax_comp`: `∃² S, ∀ x, x ∈ S <-> x² < 2`.
+--   Result: The cut `{x | x² < 2}` has a least upper bound!
+sqrt2_completeness_sol
+----------------------
+l1: $ ((E. x0 (x0 es. S) /\ E. x1 (ub_sol S x1)) -> E. x2 (lub_sol S x2)) ->
+      A. x0 (x0 es. S <-> sqrt2_cut x0) ->
+      ((E. x0 (sqrt2_cut x0) /\ E. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1))) ->
+       E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+              A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1))) $ by com12 [sqrt2_from_set_body []]
+l2: $ A.2 S ((E. x0 (x0 es. S) /\ E. x1 (ub_sol S x1)) -> E. x2 (lub_sol S x2)) ->
+      E.2 S (A. x0 (x0 es. S <-> sqrt2_cut x0)) ->
+      E.2 S ((E. x0 (sqrt2_cut x0) /\ E. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1))) ->
+             E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+                    A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1))) $ by ex2_imd [l1]
+l3: $ A.2 S ((E. x0 (x0 es. S) /\ E. x1 (ub_sol S x1)) -> E. x2 (lub_sol S x2)) $ by ax_dedekind_sol []
+l4: $ E.2 S (A. x0 (x0 es. S <-> sqrt2_cut x0)) $ by ax_comp []
+l5: $ E.2 S ((E. x0 (sqrt2_cut x0) /\ E. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1))) ->
+             E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+                    A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1))) $ by ax_mp [ax_mp [l2, l3], l4]
+l6: $ (E. x0 (sqrt2_cut x0) /\ E. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1))) ->
+      E. x2 (A. x0 (sqrt2_cut x0 -> x0 <= x2) /\
+             A. x1 (A. x0 (sqrt2_cut x0 -> x0 <= x1) -> x2 <= x1)) $ by ax_mp [ex2_const [], l5]
