@@ -1,5 +1,6 @@
 module
 
+import Aesop
 public import Foundation.SecondOrder.Arithmetic.Z2
 public import Foundation.SecondOrder.Tarski.Basic
 public import DedekindExample.Common
@@ -28,35 +29,60 @@ open FFL FFL.FirstOrder FFL.SecondOrder
 
 /-! ### 1. The single SOL axiom (mirroring `Z2.induction`) -/
 
+/-- UB as a predicate over 1 SO variable (`#0` on the right of `∈`)
+and 1 FO variable (`#0` at depth 0 / `#1` under `∀¹`). -/
+def ubPred : SecondOrder.Semiformula ℒₒᵣ Empty Empty 1 1 :=
+  S“∀¹ #0 ∈ #0 → #0 ≤ #1”
+
+/-- LUB as a predicate over 1 SO variable (`#0` on the right of `∈`)
+and 1 FO variable (`#0` at depth 0 / `#1` under `∀¹`). -/
+def lubPred : SecondOrder.Semiformula ℒₒᵣ Empty Empty 1 1 :=
+  let ub := ubPred
+  S“(!ub #0) ∧ (∀¹ !ub #0 → #1 ≤ #0)”
+
 /--
 👑 **Dedekind completeness as ONE single SOL sentence!**
 Read it straight off the blackboard:
 * `∀² S` — for every allowed subset `S`
 * `∃ x, x ∈ S` — `S ≠ ∅`
-* `∃ x₁, ∀ x₂, x₂ ∈ S → x₂ ≤ x₁` — `S` has a ceiling
+* `∃ x₁, UB(S, x₁)` — `S` has a ceiling
 * `∃ x₂, LUB(S, x₂)` — `S` has a lowest ceiling
 -/
 def completeness : SecondOrder.Sentence ℒₒᵣ :=
-  S“∀² S, ((∃ x, x ∈ S) ∧ (∃ x₁, ∀ x₂, x₂ ∈ S → x₂ ≤ x₁)) →
-          ∃ x₂, (∀ x₃, x₃ ∈ S → x₃ ≤ x₂) ∧ (∀ y, (∀ x₃, x₃ ∈ S → x₃ ≤ y) → x₂ ≤ y)”
+  let ub := ubPred
+  let lub := lubPred
+  S“∀² S, ((∃ x, x ∈ S) ∧ (∃ x₁, !ub x₁)) → ∃ x₂, !lub x₂”
 
 /-- 📚 The second-order theory is just a **1-element set** `{completeness}`! -/
 def CompletenessTheory : SecondOrder.Theory ℒₒᵣ := {completeness}
 
 /-- 🔓 Helper lemma: unpacks `𝓢↓[ℒₒᵣ] ⊧ completeness` into plain Lean math. -/
 private lemma models_completeness_iff {M : Type*} [Nonempty M]
-    [Zero M] [One M] [Add M] [Mul M] [LT M]
+    [Zero M] [One M] [Add M] [Mul M] [PartialOrder M]
     {𝓢 : Set (Set M)} :
     𝓢↓[ℒₒᵣ] ⊧ completeness ↔
       ∀ S ∈ 𝓢,
-        ((∃ x : M, x ∈ S) ∧ (∃ x₁ : M, ∀ x₂ : M, x₂ ∈ S → (x₂ = x₁ ∨ x₂ < x₁))) →
-        ∃ x₂ : M, (∀ x₃ : M, x₃ ∈ S → (x₃ = x₂ ∨ x₃ < x₂)) ∧
-          (∀ y : M, (∀ x₃ : M, x₃ ∈ S → (x₃ = y ∨ x₃ < y)) → (x₂ = y ∨ x₂ < y)) := by
+        ((∃ x : M, x ∈ S) ∧ (∃ x₁ : M, ∀ x₂ : M, x₂ ∈ S → x₂ ≤ x₁)) →
+        ∃ x₂ : M, (∀ x₃ : M, x₃ ∈ S → x₃ ≤ x₂) ∧
+          (∀ y : M, (∀ x₃ : M, x₃ ∈ S → x₃ ≤ y) → x₂ ≤ y) := by
+  have hsub : (ubPred/[#0] : SecondOrder.Semiformula ℒₒᵣ Empty Empty 1 2) =
+      S“∀¹ #0 ∈ #0 → #0 ≤ #1” := by
+    change SecondOrder.Semiformula.rewAux (Rew.subst ![#0]) ubPred = _
+    simp [ubPred, SecondOrder.Semiformula.rewAux, LogicalConnective.DeMorgan.imply,
+      Matrix.comp_vecCons'', (show (Rew.subst ![#0] : Rew ℒₒᵣ Empty 1 Empty 2).q #0 = #0 from rfl),
+      (show (Rew.subst ![#0] : Rew ℒₒᵣ Empty 1 Empty 2).q #1 = #1 from rfl)]
+    rfl
   rw [completeness, SecondOrder.models_iff]
   change SecondOrder.Semiformula.EvalAux 𝓢 Empty.elim Empty.elim ![] ![] _ ↔ _
-  simp only [LogicalConnective.DeMorgan.imply, SecondOrder.Semiformula.EvalAux,
-    SecondOrder.Semiformula.EvalAux_neg, or_iff_not_imp_left]
-  simp [Semiterm.val_bvar]
+  simp only [lubPred, LogicalConnective.DeMorgan.imply,
+    SecondOrder.Semiformula.EvalAux, SecondOrder.Semiformula.EvalAux_neg,
+    or_iff_not_imp_left]
+  rw [hsub]
+  simp [ubPred, LogicalConnective.DeMorgan.imply,
+    SecondOrder.Semiformula.EvalAux, SecondOrder.Semiformula.EvalAux_neg,
+    or_iff_not_imp_left, Semiterm.val_bvar,
+    show ∀ a b : M, (¬a = b → a < b) ↔ a ≤ b from
+      fun _ _ => or_iff_not_imp_left.symm.trans le_iff_eq_or_lt.symm]
 
 /-! ### 2. Full SOL semantics: `ℝ` models `completeness` -/
 
@@ -65,33 +91,20 @@ theorem reals_model_completeness :
     (Set.univ : Set (Set ℝ))↓[ℒₒᵣ] ⊧ completeness := by
   rw [models_completeness_iff]
   intro S _hS ⟨hne, hbdd⟩
-  have hbdd' : ∃ x₁ : ℝ, ∀ x ∈ S, x ≤ x₁ :=
-    let ⟨x₁, hx₁⟩ := hbdd
-    ⟨x₁, fun x hx => by simpa [← le_iff_eq_or_lt] using hx₁ x hx⟩
-  rcases DedekindCommon.reals_has_lub hne hbdd' with ⟨α, hα, hleast⟩
-  refine ⟨α, ?_, ?_⟩
-  · intro x hx
-    simpa [le_iff_eq_or_lt] using hα x hx
-  · intro y hy
-    have hy' : ∀ x ∈ S, x ≤ y := fun x hx => by
-      simpa [← le_iff_eq_or_lt] using hy x hx
-    simpa [le_iff_eq_or_lt] using hleast y hy'
+  exact DedekindCommon.reals_has_lub hne hbdd
 
 /-! ### 3. Full SOL semantics: `ℚ` refutes `completeness` -/
 
-/-- ❌ **Full SOL on `ℚ`**: reuses `DedekindCommon.sqrt2_rat_no_lub` on `S = {q : ℚ | q² < 2}`. -/
+/--
+❌ **Full SOL on `ℚ`**: reuses `DedekindCommon.rat_has_no_lub_bc_sqrt2_is_outside`
+on `S = {q : ℚ | q² < 2}`.
+-/
 theorem rationals_refute_completeness :
     ¬ ((Set.univ : Set (Set ℚ))↓[ℒₒᵣ] ⊧ completeness) := by
   rw [models_completeness_iff]
   push Not
-  rcases DedekindCommon.sqrt2_rat_no_lub with ⟨hne, hbdd, hno⟩
-  refine ⟨{q : ℚ | q * q < 2}, trivial,
-    ⟨hne, let ⟨x₁, hx₁⟩ := hbdd; ⟨x₁, fun q hq => by
-      simpa [le_iff_eq_or_lt] using hx₁ q hq⟩⟩, ?_⟩
-  intro α hα
-  rcases hno α (fun q hq => by simpa [← le_iff_eq_or_lt] using hα q hq) with ⟨y, hy, hlt⟩
-  exact ⟨y, fun q hq => by simpa [le_iff_eq_or_lt] using hy q hq,
-    ⟨ne_of_gt hlt, le_of_lt hlt⟩⟩
+  rcases DedekindCommon.rat_has_no_lub_bc_sqrt2_is_outside with ⟨hne, hbdd, hno⟩
+  exact ⟨{q : ℚ | q * q < 2}, trivial, ⟨hne, hbdd⟩, hno⟩
 
 /-! ### 4. Bonus: Henkin semantics (why `Tarski.Struc` stores `sets : Set (Set Dom)`) -/
 
@@ -103,12 +116,7 @@ theorem rationals_singletons_model_completeness :
     ({S : Set ℚ | ∃ a : ℚ, S = {a}} : Set (Set ℚ))↓[ℒₒᵣ] ⊧ completeness := by
   rw [models_completeness_iff]
   rintro S ⟨a, rfl⟩ _
-  refine ⟨a, ?_, ?_⟩
-  · intro x hx
-    simp only [Set.mem_singleton_iff] at hx
-    subst hx
-    left; rfl
-  · intro y hy
-    exact hy a (Set.mem_singleton a)
+  exact ⟨a, fun _ hx => (Set.mem_singleton_iff.mp hx).le,
+    fun _ hy => hy a (Set.mem_singleton a)⟩
 
 end DedekindSOL

@@ -11,7 +11,7 @@ public import Mathlib.NumberTheory.Real.Irrational
 1. The **Lego brick box** for ordered-ring terms (`0, 1, +, *, #i`).
 2. The two **shared math facts** reused by both `DedekindFOL.lean` and `DedekindSOL.lean`:
    - ✅ `reals_has_lub`: every nonempty bounded-above subset of `ℝ` has a lowest ceiling.
-   - ❌ `sqrt2_rat_no_lub`: `{q : ℚ | q * q < 2}` has NO rational lowest ceiling (`√2 ∉ ℚ`).
+   - ❌ `rat_has_no_lub_bc_sqrt2_is_outside`: `{q : ℚ | q * q < 2}` has NO rational lowest ceiling (`√2 ∉ ℚ`).
 -/
 
 @[expose] public section
@@ -101,7 +101,7 @@ theorem reals_has_lub {S : Set ℝ}
    - If `α² > 2`, nudge `α` DOWN to `(α² + 2) / (2α)`, a strictly smaller ceiling.
    - `α² = 2` is impossible because `√2` is irrational!
 -/
-theorem sqrt2_rat_no_lub :
+theorem rat_has_no_lub_bc_sqrt2_is_outside :
     (∃ x : ℚ, x * x < 2) ∧
     (∃ x₁ : ℚ, ∀ x : ℚ, x * x < 2 → x ≤ x₁) ∧
     ∀ α : ℚ, (∀ x : ℚ, x * x < 2 → x ≤ α) →

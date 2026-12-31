@@ -20,21 +20,32 @@ Putting them here keeps both logic files short and focused on FOL vs. SOL!
 -/
 
 namespace DedekindCommon
+/-!
+# The 4 Types of "Ceilings" in Lean 4 / Mathlib
+
+1. LUB / Supremum         : `IsLUB S α`
+2. Maximum                : `IsGreatest S α`
+3. Supremum without Max   : `IsLUB S α ∧ ¬ ∃ m, IsGreatest S m`
+4. Limsup                 : `Filter.limsup u atTop`
+-/
 
 /--
 ✅ **Completeness of `ℝ`**: if a set `S ⊆ ℝ` has at least one element and some ceiling `x₁`,
 then `sSup S` is its lowest ceiling.
 -/
 theorem reals_has_lub {S : Set ℝ}
-    (hne : ∃ x : ℝ, x ∈ S)
-    (hbdd : ∃ x₁ : ℝ, ∀ x ∈ S, x ≤ x₁) :
-    ∃ α : ℝ, (∀ x ∈ S, x ≤ α) ∧ (∀ y : ℝ, (∀ x ∈ S, x ≤ y) → α ≤ y) := by
+    (hne : ∃ x : ℝ, x ∈ S) -- nonempty
+    (hbdd : ∃ x₁ : ℝ, ∀ x ∈ S, x ≤ x₁) : -- bounded above
+    ∃ α : ℝ, -- then exists α
+    (∀ x ∈ S, x ≤ α) ∧  -- it is the ceiling
+    (∀ y : ℝ, (∀ x ∈ S, x ≤ y) → α ≤ y) := by -- lowest ceiling
   have hne' : S.Nonempty := hne
   have hbdd' : BddAbove S := hbdd
   have hα : IsLUB S (sSup S) := isLUB_csSup hne' hbdd'
   exact ⟨sSup S, fun x hx => hα.1 hx, fun y hy => hα.2 hy⟩
 
 /--
+Plot twist
 ❌ **Gap in `ℚ` at `√2`**: the set `{q : ℚ | q * q < 2}`
 1. is nonempty (`0` is in it),
 2. has a ceiling (`2` is bigger than every element),
@@ -43,7 +54,7 @@ theorem reals_has_lub {S : Set ℝ}
    - If `α² > 2`, nudge `α` DOWN to `(α² + 2) / (2α)`, a strictly smaller ceiling.
    - `α² = 2` is impossible because `√2` is irrational!
 -/
-theorem sqrt2_rat_no_lub :
+theorem rat_has_no_lub_bc_sqrt2_is_outside :
     (∃ x : ℚ, x * x < 2) ∧
     (∃ x₁ : ℚ, ∀ x : ℚ, x * x < 2 → x ≤ x₁) ∧
     ∀ α : ℚ, (∀ x : ℚ, x * x < 2 → x ≤ α) →

@@ -27,14 +27,45 @@ open scoped Cslib.Logic.InferenceSystem
 - `n` open **number** variable slots (`x`)
 -/
 inductive Semiformula : ℕ → ℕ → Type where
-  | le {N n} (a b : Term n) : Semiformula N n                   -- 📏 `a ≤ b`
-  | mem {N n} (t : Term n) (S : Fin N) : Semiformula N n        -- 🧺 `t ∈ S`
-  | and {N n} (p q : Semiformula N n) : Semiformula N n         -- 🤝 `p ∧ q`
-  | imp {N n} (p q : Semiformula N n) : Semiformula N n         -- ➡️ `p → q`
-  | all {N n} (p : Semiformula N (n + 1)) : Semiformula N n     -- 🌍 `∀ x, p`
-  | ex  {N n} (p : Semiformula N (n + 1)) : Semiformula N n     -- 🔍 `∃ x, p`
-  /-- 👑 **Second-order quantifier `∀² S`**: ranges over the model's allowed subsets `𝓢`. -/
-  | allSet {N n} (p : Semiformula (N + 1) n) : Semiformula N n
+  -- 📏 1st-Order Relation: `a ≤ b`
+  | le  {N n} (a b : Term n) : Semiformula N n
+
+  -- 🧺 Membership: `t ∈ S` ("Number `t` belongs to set variable `S`")
+  | mem {N n} (t : Term n) (S : Fin N) : Semiformula N n
+
+  -- 🤝 Propositional Connectives
+  | and {N n} (p q : Semiformula N n) : Semiformula N n     -- `p ∧ q`
+  | imp {N n} (p q : Semiformula N n) : Semiformula N n     -- `p → q`
+
+  -- 🌍 1st-Order Quantifiers (over numbers):
+  | all {N n} (p : Semiformula N (n + 1)) : Semiformula N n -- `∀ x ∈ M, p` ("For all numbers x, p is true")
+  | ex  {N n} (p : Semiformula N (n + 1)) : Semiformula N n -- `∃ x ∈ M, p` ("There exists a number x where p is true")
+
+  -- 👑 2nd-Order Quantifier (over sets):
+  | allSet {N n} (p : Semiformula (N + 1) n) : Semiformula N n -- `∀ S ⊆ M, p` ("For all sets S, p is true"). The `M` is what You will pass in `Semiformula.eval` function
+
+-- A complete closed sentence (0 set variables, 0 number variables open)
+def every_set_containing_zero_is_nonempty : Semiformula 0 0 :=
+  .allSet (                -- 1. "∀ S ⊆ M,"       (Context becomes N=1, n=0)
+    .imp                   -- 2. "If ... then ..."
+      (.mem .zero 0)       -- 3.   "0 ∈ S₀"
+      (.ex                 -- 4.   "∃ x,"         (Context becomes N=1, n=1)
+        (.mem (.bvar 0) 0) -- 5.     "x₀ ∈ S₀"
+      )
+  )
+
+/-
+Example:
+-- Context:
+-- N = 1 (we have 1 set variable: S₀)
+-- n = 1 (we have 1 number variable: x₀)
+def x_plus_one_in_S : Semiformula 1 1 :=
+  .mem (.add (.bvar 0) .one) 0
+
+when evaluated -  the `+ 1` will be passed down when `.eval` func is used
+
+`| .mem t S => (t.eval ρ_num) ∈ (ρ_set S)` - `ρ_num` will be called first
+-/
 
 /-- 🔒 A closed SOL sentence: `0` open set slots and `0` open number slots. -/
 abbrev Sentence := Semiformula 0 0
@@ -99,11 +130,11 @@ theorem reals_model_completeness : (Model (Set.univ : Set (Set ℝ)))⇓complete
   intro S _hS ⟨hne, hbdd⟩
   exact reals_has_lub hne hbdd
 
-/-- ❌ **Full SOL on `ℚ`** (reuses `sqrt2_rat_no_lub`). -/
+/-- ❌ **Full SOL on `ℚ`** (reuses `rat_has_no_lub_bc_sqrt2_is_outside`). -/
 theorem rationals_refute_completeness : ¬ (Model (Set.univ : Set (Set ℚ)))⇓completeness := by
   rw [models_completeness_iff]
   intro h
-  rcases sqrt2_rat_no_lub with ⟨hne, hbdd, hno⟩
+  rcases rat_has_no_lub_bc_sqrt2_is_outside with ⟨hne, hbdd, hno⟩
   rcases h {q : ℚ | q * q < 2} trivial ⟨hne, hbdd⟩ with ⟨α, hα, hleast⟩
   rcases hno α hα with ⟨y, hy, hy_lt⟩
   have hy_le : α ≤ y := hleast y hy

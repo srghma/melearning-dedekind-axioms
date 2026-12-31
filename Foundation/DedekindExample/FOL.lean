@@ -33,19 +33,36 @@ open scoped FFL.FirstOrder.Arithmetic
 
 section Schema
 
-variable {L : Language} [L.ORing] {ξ : Type*} [DecidableEq ξ]
+variable
+  {L : Language}
+  [L.ORing] -- ordered ring
+  {ξ : Type} -- free variables, e.g. String
+  [DecidableEq ξ]
+
+/-- UB as a 1-variable predicate: "slot #0 is an upper bound for S" -/
+def ubPred (S : Semiformula L ξ 1) : Semiformula L ξ 1 :=
+  “∀ x₂, !S x₂ → x₂ ≤ #1”
 
 /-- 🚧 **Upper Bound `UB(S, x₁)`**: "`x₁` is a ceiling for every number matching formula `S`."
 Meaning: `∀ x₂, S(x₂) → x₂ ≤ x₁`. -/
 def ubAxiom (S : Semiformula L ξ 1) (x₁ : Semiterm L ξ 0) : Formula L ξ :=
-  let x₁' : Semiterm L ξ 1 := Rew.bShift x₁
-  “∀ x₂, !S x₂ → x₂ ≤ !!x₁'”
+  let ub : Semiformula L ξ 1 := ubPred S
+  “!ub !!x₁”
+
+-- same as .all (.imp (.app S (.bvar (Fin.last n))) (.le (.bvar (Fin.last n)) x₁.shift))
+#print ubAxiom
+
+/-- LUB as a 1-variable predicate: "slot #0 is a least upper bound for S" -/
+def lubPred (S : Semiformula L ξ 1) : Semiformula L ξ 1 :=
+  let ub : Semiformula L ξ 1 := ubPred S
+  -- Notice: we pass arguments to !ub, so it gets Fin 1, not ![]:
+  “(!ub #0) ∧ (∀ x₂, !ub x₂ → #1 ≤ x₂)”
 
 /-- 🏆 **Least Upper Bound `LUB(S, x₁)`**: "`x₁` is the LOWEST possible ceiling for `S`."
 Meaning: `UB(S, x₁) ∧ ∀ x₂, UB(S, x₂) → x₁ ≤ x₂`. -/
 def lubAxiom (S : Semiformula L ξ 1) (x₁ : Semiterm L ξ 0) : Formula L ξ :=
-  let x₁' : Semiterm L ξ 1 := Rew.bShift x₁
-  “(∀ x₂, !S x₂ → x₂ ≤ !!x₁') ∧ (∀ x₂, (∀ x₃, !S x₃ → x₃ ≤ x₂) → !!x₁' ≤ x₂)”
+  let lub : Semiformula L ξ 1 := lubPred S
+  “!lub !!x₁”
 
 /--
 🏭 **The schema generator for Dedekind completeness**.
@@ -57,8 +74,9 @@ Compare with `Foundation.FirstOrder.Arithmetic.succInd` — both are Lean functi
 because FOL itself cannot write `∀ S` over formulas!
 -/
 def completenessAxiom (S : Semiformula L ξ 1) : Formula L ξ :=
-  “((∃ x, !S x) ∧ (∃ x₁, ∀ x₂, !S x₂ → x₂ ≤ x₁)) →
-    ∃ x₂, (∀ x₃, !S x₃ → x₃ ≤ x₂) ∧ (∀ y, (∀ x₃, !S x₃ → x₃ ≤ y) → x₂ ≤ y)”
+  let ub : Semiformula L ξ 1 := ubPred S
+  let lub : Semiformula L ξ 1 := lubPred S
+  “((∃ x, !S x) ∧ (∃ x₁, !ub x₁)) → ∃ x₂, !lub x₂”
 
 /-! ### 2. The infinite axiom schema (`Theory L`) -/
 
@@ -94,26 +112,27 @@ def sqrt2CompletenessSentence : Sentence ℒₒᵣ :=
 
 /-- ✅ **`ℝ` passes the `√2` test**: real numbers have no gaps, so `sSup S` exists! -/
 theorem reals_model_sqrt2 : ℝ↓[ℒₒᵣ] ⊧ sqrt2CompletenessSentence := by
-  simp only [sqrt2CompletenessSentence, completenessAxiom, Nat.reduceAdd, sqrt2Cut, Fin.Fin1.eq_one,
-    Fin.isValue, Rewriting.subst1_bvar0_eq, Semiformula.rew_rel_eq_comp, Matrix.comp_vecCons'',
-    Rew.finitary2, Rew.subst_bvar, Matrix.cons_val_fin_one, Rew.finitary0, Matrix.comp₀,
-    Semantics.Imp.models_imply, Semantics.And.models_and, models_iff, Semiformula.eval_ex,
-    Nat.succ_eq_add_one, Semiformula.eval_rel, Semiterm.val_operator, Semiterm.val_bvar,
-    Tarski.Structure.Mul.mul, Tarski.Structure.numeral_eq_numeral, ORingStructure.numeral,
-    one_add_one_eq_two, Arithmetic.rel_lt_iff, Matrix.cons_val_zero, Matrix.cons_val_one,
-    Semiformula.eval_all, LogicalConnective.HomClass.map_imply, Semiformula.eval_operator,
-    Tarski.Structure.LE.le, LogicalConnective.Prop.arrow_eq, LogicalConnective.HomClass.map_and,
-    LogicalConnective.Prop.and_eq, and_imp, forall_exists_index]
-  intro x₀ hx₀ x₁ hx₁
+  suffices h : (∃ x : ℝ, x * x < 2) ∧ (∃ x₁ : ℝ, ∀ x : ℝ, x * x < 2 → x ≤ x₁) →
+      ∃ x₂ : ℝ, (∀ x : ℝ, x * x < 2 → x ≤ x₂) ∧
+        ∀ y : ℝ, (∀ x : ℝ, x * x < 2 → x ≤ y) → x₂ ≤ y by
+    simpa [sqrt2CompletenessSentence, completenessAxiom, lubPred, ubPred, sqrt2Cut,
+      models_iff, ORingStructure.numeral, one_add_one_eq_two,
+      (show (Rew.subst ![#0] : Rew ℒₒᵣ Empty 1 Empty 1).q #1 = #1 from rfl),
+      (show (Rew.subst ![#0] : Rew ℒₒᵣ Empty 1 Empty 2).q #1 = #1 from rfl),
+      (show (Rew.subst ![#0] : Rew ℒₒᵣ Empty 1 Empty 1).q.q #1 = #1 from rfl)] using h
+  rintro ⟨⟨x₀, hx₀⟩, ⟨x₁, hx₁⟩⟩
   exact DedekindCommon.reals_has_lub (S := {x : ℝ | x * x < 2}) ⟨x₀, hx₀⟩ ⟨x₁, hx₁⟩
 
-/-- ❌ **`ℚ` fails the `√2` test**: reuses `DedekindCommon.sqrt2_rat_no_lub`. -/
+/-- ❌ **`ℚ` fails the `√2` test**: reuses `DedekindCommon.rat_has_no_lub_bc_sqrt2_is_outside`. -/
 theorem rationals_refute_sqrt2 : ¬ (ℚ↓[ℒₒᵣ] ⊧ sqrt2CompletenessSentence) := by
   suffices h : (∃ x : ℚ, x * x < 2) ∧ (∃ x₁ : ℚ, ∀ x : ℚ, x * x < 2 → x ≤ x₁) ∧
       ∀ α : ℚ, (∀ x : ℚ, x * x < 2 → x ≤ α) →
         ∃ y : ℚ, (∀ x : ℚ, x * x < 2 → x ≤ y) ∧ y < α by
-    simpa [sqrt2CompletenessSentence, completenessAxiom, sqrt2Cut, models_iff,
-      ORingStructure.numeral, one_add_one_eq_two] using h
-  exact DedekindCommon.sqrt2_rat_no_lub
+    simpa [sqrt2CompletenessSentence, completenessAxiom, lubPred, ubPred, sqrt2Cut,
+      models_iff, ORingStructure.numeral, one_add_one_eq_two,
+      (show (Rew.subst ![#0] : Rew ℒₒᵣ Empty 1 Empty 1).q #1 = #1 from rfl),
+      (show (Rew.subst ![#0] : Rew ℒₒᵣ Empty 1 Empty 2).q #1 = #1 from rfl),
+      (show (Rew.subst ![#0] : Rew ℒₒᵣ Empty 1 Empty 1).q.q #1 = #1 from rfl)] using h
+  exact DedekindCommon.rat_has_no_lub_bc_sqrt2_is_outside
 
 end DedekindFOL
